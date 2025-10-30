@@ -1,1 +1,663 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Afsætning: Forræder Spillet</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            touch-action: manipulation;
+        }
+        .card {
+            background-color: white;
+            border-radius: 1rem;
+            padding: 2rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            transition: all 0.3s ease-in-out;
+            border: 4px solid transparent;
+        }
+        .btn {
+            display: inline-block;
+            font-weight: 600;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            transition: all 0.2s ease-in-out;
+            cursor: pointer;
+            text-align: center;
+        }
+        .btn-primary {
+            background-color: #3D8358;
+            color: white;
+        }
+        .btn-primary:hover {
+            background-color: #316a46;
+        }
+        .btn-primary:disabled {
+            background-color: #9ca3af;
+            cursor: not-allowed;
+        }
+        .btn-secondary {
+            background-color: #e5e7eb;
+            color: #1f2937;
+        }
+        .btn-secondary:hover {
+            background-color: #d1d5db;
+        }
+         .btn-danger {
+            background-color: #ef4444;
+            color: white;
+        }
+        .btn-danger:hover {
+            background-color: #dc2626;
+        }
+        .hidden {
+            display: none;
+        }
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
+    <div id="app" class="w-full max-w-md mx-auto">
+
+        <!-- Setup Screen -->
+        <div id="setup-screen" class="card text-center">
+            <h1 class="text-3xl font-bold mb-2" style="color: #3D8358;">Afsætning: Forræder</h1>
+            <p class="text-gray-600 mb-6">Dræb den, der bluffer med fagbegreberne!</p>
+            
+            <div id="player-names-container" class="space-y-2 mb-4"></div>
+            <div class="mb-4">
+                 <button id="add-player-btn" class="btn btn-secondary w-full">Tilføj Spiller</button>
+            </div>
+            <button id="start-game-btn" class="btn btn-primary w-full" disabled>Næste</button>
+            <div class="mt-4">
+                <button id="rules-btn" class="text-sm text-gray-500 hover:text-gray-700 underline">Vis Regler</button>
+            </div>
+        </div>
+
+        <!-- Category Screen -->
+        <div id="category-screen" class="card text-center hidden">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">Vælg Emneområde</h2>
+            <p class="text-gray-600 mb-6">Hvilke fagbegreber vil I spille med?</p>
+            <div class="space-y-3">
+                <button id="category-produkt-btn" class="btn btn-primary w-full">Produkt</button>
+                <button id="category-random-btn" class="btn btn-secondary w-full">Tilfældig</button>
+                <p class="text-sm text-gray-400 pt-2">Flere kategorier kommer snart...</p>
+            </div>
+        </div>
+
+        <!-- Reveal Screen -->
+        <div id="reveal-screen" class="card text-center hidden">
+            <h2 id="reveal-title" class="text-2xl font-bold text-gray-800 mb-4"></h2>
+            <p class="text-gray-600 mb-6">Tryk på knappen for at se dit hemmelige ord. Sørg for, at ingen andre kigger med!</p>
+            <div id="word-display" class="hidden p-6 bg-indigo-50 border-2 border-indigo-200 rounded-lg mb-6">
+                <h3 id="word-title" class="text-xl font-bold text-indigo-800"></h3>
+                <p id="word-definition" class="text-gray-700 mt-2"></p>
+            </div>
+            <button id="reveal-word-btn" class="btn btn-primary w-full">Vis mit ord</button>
+            <button id="next-player-btn" class="btn btn-secondary w-full mt-2 hidden">Skjul ord og Næste spiller</button>
+        </div>
+
+        <!-- Game Screen -->
+        <div id="game-screen" class="card text-center hidden">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">Spillet er i gang!</h2>
+            <p class="text-gray-600 mb-6">Diskuter og giv hints. Når I er klar, så tryk på navnet på den spiller, I vil dræbe.</p>
+            <div id="player-buttons-container" class="grid grid-cols-2 gap-2">
+                <!-- Player buttons will be injected here -->
+            </div>
+        </div>
+
+        <!-- Result Screen -->
+        <div id="result-screen" class="card text-center hidden">
+            <div id="result-icon" class="mx-auto mb-4"></div>
+            <h2 id="result-title" class="text-2xl font-bold text-gray-800 mb-4"></h2>
+            <p id="result-subtitle" class="text-gray-600 mb-4"></p>
+            <div id="result-words-container" class="space-y-4 text-left p-4 bg-gray-50 rounded-lg hidden">
+                <div>
+                    <h3 id="civilian-heading" class="font-bold text-md text-gray-500">De Uskyldiges ord:</h3>
+                    <p id="result-civilian-title" class="font-semibold text-lg"></p>
+                    <p id="result-civilian-def" class="text-gray-600"></p>
+                </div>
+                <hr>
+                <div>
+                    <h3 id="traitor-heading" class="font-bold text-md text-gray-500">Forræderens Ord:</h3>
+                    <p id="result-traitor-title" class="font-semibold text-lg"></p>
+                    <p id="result-traitor-def" class="text-gray-600"></p>
+                </div>
+            </div>
+            <div class="mt-6 space-y-2">
+                <button id="continue-btn" class="btn btn-primary w-full hidden">Fortsæt</button>
+                <button id="restart-btn" class="btn btn-secondary w-full hidden">Nyt spil</button>
+                <button id="end-game-btn" class="btn btn-danger w-full">Afslut</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Elimination Confirmation Modal -->
+    <div id="confirm-modal" class="modal-overlay hidden">
+        <div class="card text-center w-full max-w-sm">
+            <h2 id="confirm-title" class="text-xl font-bold text-gray-800 mb-4"></h2>
+            <p class="text-gray-600 mb-6">Handlingen kan ikke fortrydes.</p>
+            <div class="flex justify-center gap-4">
+                <button id="confirm-yes-btn" class="btn btn-danger">Ja, dræb</button>
+                <button id="confirm-no-btn" class="btn btn-secondary">Annuller</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- End Game Confirmation Modal -->
+    <div id="end-game-modal" class="modal-overlay hidden">
+        <div class="card text-center w-full max-w-sm">
+            <h2 class="text-xl font-bold text-gray-800 mb-4">Afslut Spillet?</h2>
+            <p class="text-gray-600 mb-6">Er du sikker på, at du vil vende tilbage til startskærmen?</p>
+            <div class="flex justify-center gap-4">
+                <button id="end-game-yes-btn" class="btn btn-danger">Ja, Afslut</button>
+                <button id="end-game-no-btn" class="btn btn-secondary">Annuller</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Rules Modal -->
+    <div id="rules-modal" class="modal-overlay hidden">
+        <div class="card text-left w-full max-w-lg">
+            <h2 class="text-xl font-bold text-gray-800 mb-4 text-center">Spillets Regler</h2>
+            <p class="text-gray-600 mb-4">Alle spillere tror, de har det samme ord, men én eller flere <strong>'Forrædere'</strong> har i hemmelighed fået et andet, lignende ord.</p>
+             <p class="text-gray-600 mb-4">Er I <strong>6 eller flere spillere</strong>, er der <strong>to forrædere</strong> med i spillet.</p>
+            <p class="text-gray-600 mb-4">Hver runde siger alle ét ord baseret på deres eget ord, der ikke må indeholde selve ordet. Efter alle har sagt et ord, diskuterer og stemmer gruppen én spiller ud.</p>
+            <ul class="list-disc list-inside text-gray-600 mb-4 space-y-2">
+                <li>Hvis en <strong>Uskyldig</strong> stemmes ud, fortsætter spillet.</li>
+                <li>Hvis den sidste <strong>Forræder</strong> stemmes ud, vinder de Uskyldige.</li>
+                <li><strong>Én forræder</strong> vinder, hvis der kun er én forræder og én uskyldig tilbage.</li>
+                <li><strong>To forrædere</strong> vinder, hvis der er lige så mange eller flere forrædere end uskyldige tilbage.</li>
+            </ul>
+            <div class="flex justify-center">
+                <button id="rules-close-btn" class="btn btn-secondary">Forstået</button>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        const allWords = {
+            "Produkt": [
+                { title: "Kortvarigt produkt", definition: "Et produkt, der bruges op og forsvinder, fx mad og drikke." },
+                { title: "Langvarigt produkt", definition: "Et produkt, der slides over tid og holder længe, fx bil eller telefon." },
+                { title: "Serviceydelse", definition: "En ydelse, der opleves, mens den leveres, fx frisør eller streaming." },
+                { title: "Fysisk produkt", definition: "En vare, man kan røre ved, fx tøj eller telefon." },
+                { title: "Lavinvolveringsprodukt", definition: "Et køb, hvor kunden ikke tænker meget, fx toiletpapir." },
+                { title: "Højinvolveringsprodukt", definition: "Et køb, hvor kunden overvejer længe, fx en bil." },
+                { title: "Kompleks købsadfærd", definition: "Kunden sammenligner mange alternativer, før de køber." },
+                { title: "Dissonansreducerende købsadfærd", definition: "Kunden vælger hurtigt og søger bagefter bekræftelse." },
+                { title: "Emballage", definition: "Indpakning, der beskytter, informerer og præsenterer produktet." },
+                { title: "Produktdesign", definition: "Produktets udseende og form – ikke emballagen." },
+                { title: "Præsentation af produktet", definition: "Emballagens design skal fange kundens opmærksomhed." },
+                { title: "Brugsfunktion", definition: "Emballagen skal være nem at åbne, lukke og bruge." },
+                { title: "Beskyttelse og opbevaring", definition: "Emballagen beskytter mod lys, luft og bakterier." },
+                { title: "Information", definition: "Emballagen viser, hvad produktet indeholder, og hvordan det bruges." },
+                { title: "Service før salget", definition: "Virksomheden hjælper kunden med at vælge det rigtige produkt." },
+                { title: "Service efter salget", definition: "Virksomheden hjælper kunden, når produktet er købt." },
+                { title: "Service under salget", definition: "Virksomheden giver hjælp under købet, fx rådgning eller vejledning i butikken." },
+                { title: "Kvalitet", definition: "Et produkts evne til at opfylde kundens behov og forventninger." },
+                { title: "Pris", definition: "Det beløb kunden betaler – ikke nødvendigvis udtryk for kvalitet." },
+                { title: "Funktionel kvalitet", definition: "Hvor godt produktet virker teknisk eller praktisk." },
+                { title: "Smagsmæssig kvalitet", definition: "Produktets smag, farve, udseende eller design." },
+                { title: "Imagemæssig kvalitet", definition: "Det image og den prestige produktet giver brugeren." },
+                { title: "Sortimentsbredde", definition: "Antallet af produktkategorier virksomheden sælger." },
+                { title: "Sortimentsdybde", definition: "Antallet af varianter i hver produktkategori." },
+                { title: "Smalt sortiment", definition: "Virksomheden sælger få produktkategorier." },
+                { title: "Bredt sortiment", definition: "Virksomheden sælger mange produktkategorier." },
+                { title: "Fladt sortiment", definition: "Få varianter i hver kategori." },
+                { title: "Dybt sortiment", definition: "Mange varianter i hver kategori." },
+                { title: "Komplementære produkter", definition: "Produkter, der bruges sammen, fx sko og skocreme." },
+                { title: "Substituerende produkter", definition: "Produkter, der kan erstatte hinanden, fx Pepsi og Cola." },
+                { title: "Paraplymærke", definition: "Ét brand dækker flere produktkategorier, fx Apple." },
+                { title: "Varegruppemærke", definition: "Ét brand dækker én produktkategori, fx Nescafé." },
+                { title: "Handelsmærke", definition: "Produkt solgt under detailkædens navn, fx Coop Änglamark." },
+                { title: "Licensmærke", definition: "Et brand, der bruges mod betaling, fx LEGO x Harry Potter." },
+                { title: "Line extension", definition: "Nye varianter i samme kategori, fx Coca-Cola Zero." },
+                { title: "Brand extension", definition: "Brandet udvides til nye kategorier, fx Adidas parfume." },
+                { title: "Corporate branding", definition: "Hele virksomheden markedsføres som ét brand, fx Løgismose." },
+                { title: "Product branding", definition: "Hvert produkt har sit eget brand, fx Colgate og Ajax." },
+                { title: "Co-branding", definition: "To brands samarbejder, fx Nike og Apple." },
+                { title: "Cause-related marketing", definition: "Branding, hvor virksomheden støtter en god sag." },
+                { title: "ESP (Emotional Selling Proposition)", definition: "Brandets følelsesmæssige budskab." },
+                { title: "USP (Unique Selling Proposition)", definition: "Produktets unikke funktionelle egenskab." },
+                { title: "Udviklingsfasen", definition: "PLC-kurven: Produktet designes og testes før lancering." },
+                { title: "Introduktionsfasen", definition: "PLC-kurven: Produktet lanceres, og kendskabet skal opbygges." },
+                { title: "Vækstfasen", definition: "PLC-kurven: Salget stiger, og flere konkurrenter kommer til." },
+                { title: "Modningsfasen", definition: "PLC-kurven: Salget er højt, men vokser ikke længere." },
+                { title: "Nedgangsfasen", definition: "PLC-kurven: Efterspørgslen falder, og produktet udfases eller fornyes." },
+                { title: "Dagligvare", definition: "Et produkt, der købes ofte og uden overvejelse, fx mælk eller brød." },
+                { title: "Udvalgsvare", definition: "Et produkt, der købes sjældnere og sammenlignes, fx møbler." },
+                { title: "Specialvare", definition: "Et unikt produkt med høj imageværdi, fx Rolex." },
+                { title: "Digital vare", definition: "Et produkt uden fysisk form, fx Netflix eller e-bøger." }
+            ]
+        };
+
+        const conclusions = {
+            correctGuess: [
+                { title: "Forræder Fundet!", subtitle: "Det tog jer kun en evighed at fange ${traitorName}." },
+                { title: "Et egern fandt en nød", subtitle: "Selv I kan åbenbart have heldet med jer mod ${traitorName}." },
+                { title: "Skal vi klappe?", subtitle: "I afslørede ${traitorName}. Nu kan I sove trygt i nat." },
+                { title: "Endelig!", subtitle: "Var det virkelig så svært at gennemskue ${traitorName}?" },
+                { title: "Wow, imponerende...", subtitle: "...at ${traitorName} kunne holde masken så længe med jer." },
+                { title: "En sand bedrift", subtitle: "I fandt den person, der var dårligst til at lyve. Imponerende." },
+                { title: "Sherlock Holmes, er det dig?", subtitle: "Næppe. Men I fangede da ${traitorName} til sidst." },
+                { title: "Sådan!", subtitle: "I pegede på den åbenlyse synder. Giv jer selv et klap på skulderen." },
+                { title: "Mission fuldført", subtitle: "Forræderen ${traitorName} er neutraliseret. Hvad skal I nu bruge jeres liv på?" },
+                { title: "I gjorde det!", subtitle: "Mod alle odds lykkedes det jer at finde ${traitorName}." },
+                { title: "Renten er faldet", subtitle: "Lige så sandsynligt som at I ville fange ${traitorName}. Men det skete." },
+                { title: "En sejr for de... langsomme", subtitle: "Det var ikke kønt, men ${traitorName} blev fundet." },
+                { title: "Tillykke med gættet", subtitle: "For det var vel et gæt, da I valgte ${traitorName}?" },
+                { title: "Fænomenalt!", subtitle: "At I kunne gennemskue en så... gennemsigtig løgner som ${traitorName}." },
+                { title: "Retfærdigheden sejrede", subtitle: "Eller også var ${traitorName} bare træt af at vente på jer." },
+                { title: "Et lille skridt for mennesket...", subtitle: "...men en kæmpe overraskelse, at I fangede ${traitorName}." },
+                { title: "Godt spottet", subtitle: "${traitorName}s bluff var næsten lige så overbevisende som en politiker i valgkamp." },
+                { title: "I er genier!", subtitle: "Eller også var ${traitorName} bare virkelig, virkelig dårlig til det her." },
+                { title: "Så faldt tiøren", subtitle: "Bedre sent end aldrig. Farvel, ${traitorName}." },
+                { title: "Utroligt!", subtitle: "Jeg er oprigtigt chokeret over, at I klarede den. ${traitorName} må være endnu mere chokeret." }
+            ],
+            wrongGuess: [
+                { title: "Forkert! En Uskyldig er dræbt", subtitle: "I dræbte stakkels ${playerName}, mens forræderen griner." },
+                { title: "Er I overhovedet vågne?", subtitle: "${playerName} var en Uskyldig. Måske skulle I prøve at bruge hovedet?" },
+                { title: "Strategisk genialt!", subtitle: "At dræbe ${playerName} var helt sikkert den smarteste vej fremad. NOT." },
+                { title: "Tæt på... men nej.", subtitle: "${playerName} er væk. Forræderen er lettet." },
+                { title: "Et offer for pøblen", subtitle: "Stakkels, uskyldige ${playerName}. I burde skamme jer." },
+                { title: "Perfekt. Helt perfekt.", subtitle: "I har lige elimineret en af jeres egne. Forræderen klapper i sine små hænder." },
+                { title: "Sigt efter stjernerne...", subtitle: "...og ram helt ved siden af. ${playerName} var en Uskyldig." },
+                { title: "En alternativ succes", subtitle: "Hvis målet var at dræbe en Uskyldig, så tillykke. Ellers, øv." },
+                { title: "Var det med vilje?", subtitle: "For hvis det var, er det ondt. Hvis ikke, er det bare dumt. Farvel, ${playerName}." },
+                { title: "Forræderen sender et takkekort", subtitle: "At fjerne ${playerName} var en kæmpe hjælp. Godt arbejde, hold." },
+                { title: "Hovsa!", subtitle: "Det var vist den forkerte. ${playerName} er ude." },
+                { title: "Måske næste gang?", subtitle: "I gætter nok rigtigt på et tidspunkt. Bare ikke i dag. ${playerName} var ikke forræder." },
+                { title: "En klassisk fejl", subtitle: "At stole på flertallet. Stakkels ${playerName}." },
+                { title: "Den logiske brist", subtitle: "Jeres ræsonnement, der førte til drabet på ${playerName}, bør studeres af videnskaben." },
+                { title: "Teamwork gør drømmen... til et mareridt", subtitle: "I hvert fald for den uskyldige ${playerName}." },
+                { title: "I er på rette vej... til nederlag", subtitle: "En Uskyldig er faldet. Forræderen lever." },
+                { title: "En mindre at bekymre sig om", subtitle: "Desværre var det en af de gode. ${playerName} er ude." },
+                { title: "Fejltagelser er en del af læringen", subtitle: "Og I har lige lært, at I er rigtig dårlige til det her. RIP ${playerName}." },
+                { title: "Det er okay at tage fejl", subtitle: "Bare ikke så spektakulært fejl. ${playerName} var ikke den skyldige." },
+                { title: "Lynchstemning!", subtitle: "Og I fangede... en helt almindelig, uskyldig borger. Flot." }
+            ],
+            traitorWin: [
+                { title: "Forræderne Vinder!", subtitle: "${traitorNames} har leget med jer som marionetdukker." },
+                { title: "Overlegen intelligens sejrer", subtitle: "${traitorNames} var for snu. I var... ikke." },
+                { title: "Buk for jeres mestre", subtitle: "Forræderne ${traitorNames} udstillede jeres inkompetence." },
+                { title: "Sådan gøres det", subtitle: "Se og lær af ${traitorNames}, de sande mestre i manipulation." },
+                { title: "I blev totalt snydt", subtitle: "${traitorNames} vandt. Overrasket? Nej, vel." },
+                { title: "En lektion i ydmyghed", subtitle: "Givet af professor(erne) ${traitorNames}. I dumpede." },
+                { title: "Spillets konger er fundet", subtitle: "Og det er ${traitorNames}. I andre kan passende være bønder." },
+                { title: "Så let som at stjæle slik fra børn", subtitle: "Sådan beskrev ${traitorNames} lige deres sejr over jer." },
+                { title: "Den nemmeste sejr i mands minde", subtitle: "Tillykke til ${traitorNames}. Til jer andre: Bedre held næste årtusinde." },
+                { title: "Game Over. Forræderne Vinder.", subtitle: "${traitorNames} kunne have vundet med bind for øjnene." },
+                { title: "En mesterlig præstation", subtitle: "Af ${traitorNames}. Jeres var... en præstation." },
+                { title: "I var ikke engang tæt på", subtitle: "Forræderne ${traitorNames} vandt uden at svede." },
+                { title: "Det var en ære at tabe", subtitle: "Bør I sige til ${traitorNames}, som lige har rundbarberet jer." },
+                { title: "Outsmarted. Outplayed.", subtitle: "Kort sagt: I tabte. Stort. Til ${traitorNames}." },
+                { title: "En sejr for bedraget", subtitle: "Og et nederlag for... ja, hvad end I forsøgte på." },
+                { title: "Tæppefald", subtitle: "${traitorNames} tager imod klapsalverne. I kan gå hjem." },
+                { title: "Den store finale", subtitle: "Hvor det afsløres, at I er håbløse, og ${traitorNames} er geniale." },
+                { title: "Løgnen sejrede", subtitle: "Og sandheden... tja, den var I ikke så gode til at finde." },
+                { title: "En ulv i fåreklæder", subtitle: "Og I var en flok får, der gladeligt fulgte ${traitorNames} til slagtebænken." },
+                { title: "Historien skrives af sejrherrerne", subtitle: "Og den historie handler om, hvor let det var for ${traitorNames} at vinde." }
+            ]
+        };
+
+        const screens = { setup: document.getElementById('setup-screen'), category: document.getElementById('category-screen'), reveal: document.getElementById('reveal-screen'), game: document.getElementById('game-screen'), result: document.getElementById('result-screen') };
+        const confirmModal = document.getElementById('confirm-modal');
+        const endGameModal = document.getElementById('end-game-modal');
+        const rulesModal = document.getElementById('rules-modal');
+        const resultScreen = document.getElementById('result-screen');
+        const resultTitle = document.getElementById('result-title');
+        const resultSubtitle = document.getElementById('result-subtitle');
+        const resultIcon = document.getElementById('result-icon');
+        const startGameBtn = document.getElementById('start-game-btn');
+
+        let players = [];
+        let currentPlayerIndex = 0;
+        let currentCivilianWord;
+        let currentTraitorWord;
+        let traitors = [];
+        let originalTraitors = [];
+        let lastPlayerNames = [];
+        let playerToEliminate = null;
+        
+        startGameBtn.addEventListener('click', tryStartGame);
+        document.getElementById('add-player-btn').addEventListener('click', addPlayerInput);
+        document.getElementById('category-produkt-btn').addEventListener('click', () => startGame(lastPlayerNames, 'Produkt'));
+        document.getElementById('category-random-btn').addEventListener('click', () => startGame(lastPlayerNames, 'Tilfældig'));
+        document.getElementById('reveal-word-btn').addEventListener('click', revealWord);
+        document.getElementById('next-player-btn').addEventListener('click', nextPlayer);
+        document.getElementById('continue-btn').addEventListener('click', continueGame);
+        document.getElementById('restart-btn').addEventListener('click', restartGame);
+        document.getElementById('confirm-yes-btn').addEventListener('click', handleConfirmElimination);
+        document.getElementById('rules-btn').addEventListener('click', () => rulesModal.classList.remove('hidden'));
+        document.getElementById('rules-close-btn').addEventListener('click', () => rulesModal.classList.add('hidden'));
+        
+        document.getElementById('end-game-btn').addEventListener('click', () => {
+            endGameModal.classList.remove('hidden');
+        });
+        document.getElementById('end-game-yes-btn').addEventListener('click', endGame);
+        document.getElementById('end-game-no-btn').addEventListener('click', () => {
+            endGameModal.classList.add('hidden');
+        });
+
+        document.getElementById('confirm-no-btn').addEventListener('click', () => confirmModal.classList.add('hidden'));
+
+        function getRandomItem(arr) {
+            return arr[Math.floor(Math.random() * arr.length)];
+        }
+
+        function switchScreen(screenName) {
+            Object.values(screens).forEach(screen => screen.classList.add('hidden'));
+            screens[screenName].classList.remove('hidden');
+        }
+        
+        function updatePlaceholders() {
+            const namesContainer = document.getElementById('player-names-container');
+            const inputs = namesContainer.querySelectorAll('input');
+            inputs.forEach((input, index) => {
+                input.placeholder = `Spiller ${index + 1} navn`;
+            });
+        }
+        
+        function updateStartButtonState() {
+            const namesContainer = document.getElementById('player-names-container');
+            const inputs = namesContainer.querySelectorAll('input');
+            const allFilled = Array.from(inputs).every(input => input.value.trim() !== '');
+            startGameBtn.disabled = !allFilled;
+        }
+
+        function updateRemoveButtonsState() {
+            const namesContainer = document.getElementById('player-names-container');
+            const removeButtons = namesContainer.querySelectorAll('.remove-player-btn');
+            const canRemove = namesContainer.children.length > 3;
+            removeButtons.forEach(btn => {
+                btn.disabled = !canRemove;
+            });
+        }
+
+        function addPlayerInput() {
+            const namesContainer = document.getElementById('player-names-container');
+            if (namesContainer.children.length >= 10) {
+                alert("Maksimalt 10 spillere.");
+                return;
+            }
+
+            const playerDiv = document.createElement('div');
+            playerDiv.className = 'flex items-center gap-2';
+            
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.className = 'w-full p-2 border border-gray-300 rounded-lg';
+            input.addEventListener('input', updateStartButtonState);
+            
+            const removeButton = document.createElement('button');
+            removeButton.innerHTML = '&#10005;'; // Cross icon
+            removeButton.className = 'remove-player-btn w-8 h-8 flex-shrink-0 flex items-center justify-center bg-red-200 text-red-700 rounded-full hover:bg-red-300 transition-colors disabled:bg-gray-200 disabled:text-gray-400 disabled:cursor-not-allowed';
+            removeButton.onclick = () => {
+                playerDiv.remove();
+                updatePlaceholders();
+                updateRemoveButtonsState();
+                updateStartButtonState();
+            };
+            
+            playerDiv.appendChild(input);
+            playerDiv.appendChild(removeButton);
+            namesContainer.appendChild(playerDiv);
+            updatePlaceholders();
+            updateRemoveButtonsState();
+            updateStartButtonState();
+        }
+
+        function tryStartGame() {
+            const namesContainer = document.getElementById('player-names-container');
+            const nameInputs = namesContainer.querySelectorAll('input');
+
+            if (nameInputs.length < 3) {
+                return;
+            }
+            
+            const names = Array.from(nameInputs).map(input => input.value.trim());
+            
+            const nameCounts = {};
+            const processedNames = names.map(name => {
+                const lowerCaseName = name.toLowerCase();
+                if (nameCounts[lowerCaseName]) {
+                    const count = nameCounts[lowerCaseName];
+                    const suffix = ` (den ${'falske '.repeat(count).trim()})`;
+                    nameCounts[lowerCaseName]++;
+                    return `${name}${suffix}`;
+                } else {
+                    nameCounts[lowerCaseName] = 1;
+                    return name;
+                }
+            });
+            
+            lastPlayerNames = processedNames;
+            switchScreen('category');
+        }
+        
+        function startGame(names, categoryName) {
+            players = [];
+            traitors = [];
+            originalTraitors = [];
+            currentPlayerIndex = 0;
+
+            let flatWordList = [];
+            if (categoryName === 'Tilfældig') {
+                Object.values(allWords).forEach(category => {
+                    flatWordList = flatWordList.concat(category);
+                });
+            } else {
+                flatWordList = [...allWords[categoryName]];
+            }
+            
+            // Shuffle list
+            flatWordList.sort(() => 0.5 - Math.random());
+            
+            currentCivilianWord = flatWordList[0];
+            currentTraitorWord = flatWordList[1];
+            
+            const numTraitors = names.length >= 6 ? 2 : 1;
+            const traitorIndices = [];
+            while(traitorIndices.length < numTraitors) {
+                const r = Math.floor(Math.random() * names.length);
+                if(traitorIndices.indexOf(r) === -1) traitorIndices.push(r);
+            }
+
+            for (let i = 0; i < names.length; i++) {
+                const isTraitor = traitorIndices.includes(i);
+                const player = {
+                    id: i,
+                    name: names[i],
+                    role: isTraitor ? 'traitor' : 'civilian',
+                    word: isTraitor ? currentTraitorWord : currentCivilianWord
+                };
+                players.push(player);
+                if (isTraitor) {
+                    traitors.push(player);
+                    originalTraitors.push(player);
+                }
+            }
+            
+            document.getElementById('reveal-title').textContent = `${players[0].name}, gør dig klar!`;
+            document.getElementById('word-display').classList.add('hidden');
+            document.getElementById('reveal-word-btn').classList.remove('hidden');
+            document.getElementById('next-player-btn').classList.add('hidden');
+            switchScreen('reveal');
+        }
+
+        function revealWord() {
+            const player = players[currentPlayerIndex];
+            document.getElementById('word-title').textContent = player.word.title;
+            document.getElementById('word-definition').textContent = player.word.definition;
+            document.getElementById('word-display').classList.remove('hidden');
+            document.getElementById('reveal-word-btn').classList.add('hidden');
+            document.getElementById('next-player-btn').classList.remove('hidden');
+        }
+
+        function nextPlayer() {
+            currentPlayerIndex++;
+            if (currentPlayerIndex < players.length) {
+                document.getElementById('reveal-title').textContent = `${players[currentPlayerIndex].name}, gør dig klar!`;
+                document.getElementById('word-display').classList.add('hidden');
+                document.getElementById('reveal-word-btn').classList.remove('hidden');
+                document.getElementById('next-player-btn').classList.add('hidden');
+            } else {
+                setupGameScreen();
+                switchScreen('game');
+            }
+        }
+
+        function setupGameScreen() {
+            const container = document.getElementById('player-buttons-container');
+            container.innerHTML = '';
+            players.forEach(player => {
+                const button = document.createElement('button');
+                button.textContent = player.name;
+                button.className = 'btn btn-secondary';
+                button.onclick = () => confirmElimination(player);
+                container.appendChild(button);
+            });
+        }
+        
+        function confirmElimination(player) {
+            playerToEliminate = player;
+            document.getElementById('confirm-title').textContent = `Dræb ${player.name}?`;
+            confirmModal.classList.remove('hidden');
+        }
+
+        function handleConfirmElimination() {
+            if (!playerToEliminate) return;
+            confirmModal.classList.add('hidden');
+            showResult(playerToEliminate);
+            playerToEliminate = null; 
+        }
+
+        function displayFinalWords() {
+            const resultWordsContainer = document.getElementById('result-words-container');
+            resultWordsContainer.classList.remove('hidden');
+
+            const civilianTitleEl = document.getElementById('result-civilian-title');
+            const civilianDefEl = document.getElementById('result-civilian-def');
+            const traitorTitleEl = document.getElementById('result-traitor-title');
+            const traitorDefEl = document.getElementById('result-traitor-def');
+            
+            civilianTitleEl.textContent = currentCivilianWord.title;
+            civilianDefEl.textContent = currentCivilianWord.definition;
+
+            traitorTitleEl.textContent = currentTraitorWord.title;
+            traitorDefEl.textContent = currentTraitorWord.definition;
+        }
+
+        function showResult(eliminatedPlayer) {
+            const continueBtn = document.getElementById('continue-btn');
+            const restartBtn = document.getElementById('restart-btn');
+            const wasTraitor = eliminatedPlayer.role === 'traitor';
+
+            continueBtn.classList.add('hidden');
+            restartBtn.classList.add('hidden');
+            resultScreen.style.borderColor = 'transparent';
+            resultIcon.innerHTML = '';
+            document.getElementById('result-words-container').classList.add('hidden');
+            
+            switchScreen('result');
+
+            if (wasTraitor) {
+                traitors = traitors.filter(t => t.id !== eliminatedPlayer.id);
+                players = players.filter(p => p.id !== eliminatedPlayer.id);
+
+                if (traitors.length > 0) {
+                    resultScreen.style.borderColor = '#f97316'; // orange-500
+                    resultIcon.innerHTML = `<svg class="w-16 h-16 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>`;
+                    resultTitle.textContent = "I fangede en forræder!";
+                    resultSubtitle.textContent = `Men pas på, der er stadig ${traitors.length} forræder(e) på fri fod!`;
+                    continueBtn.classList.remove('hidden');
+                } else {
+                    resultScreen.style.borderColor = '#22c55e'; // green-500
+                    resultIcon.innerHTML = `<svg class="w-16 h-16 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+                    const conclusion = getRandomItem(conclusions.correctGuess);
+                    resultTitle.textContent = "De Uskyldige Vinder!";
+                    resultSubtitle.textContent = conclusion.subtitle.replace('${traitorName}', eliminatedPlayer.name);
+                    displayFinalWords();
+                    restartBtn.classList.remove('hidden');
+                }
+            } else { // An innocent was eliminated
+                players = players.filter(p => p.id !== eliminatedPlayer.id);
+                
+                const numTraitorsLeft = traitors.length; // Number of traitors still in the game
+                let traitorsHaveWon = false;
+
+                // Check winning conditions based on the *original* number of traitors
+                if (originalTraitors.length === 1 && players.length <= 2) { 
+                    traitorsHaveWon = true;
+                } else if (originalTraitors.length === 2 && players.length <= 3) {
+                     traitorsHaveWon = true;
+                }
+                
+                resultScreen.style.borderColor = '#ef4444';
+                resultIcon.innerHTML = `<svg class="w-16 h-16 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+
+                if (traitorsHaveWon) {
+                    const traitorNames = originalTraitors.map(t => t.name).join(' og ');
+                    const conclusion = getRandomItem(conclusions.traitorWin);
+                    resultTitle.textContent = originalTraitors.length > 1 ? "Forræderne Vinder!" : "Forræderen Vinder!";
+                    resultSubtitle.textContent = conclusion.subtitle.replace('${traitorNames}', traitorNames);
+                    displayFinalWords();
+                    restartBtn.classList.remove('hidden');
+                } else {
+                    const conclusion = getRandomItem(conclusions.wrongGuess);
+                    resultTitle.textContent = conclusion.title.replace('${playerName}', eliminatedPlayer.name);
+                    resultSubtitle.textContent = conclusion.subtitle.replace('${playerName}', eliminatedPlayer.name);
+                    continueBtn.classList.remove('hidden');
+                }
+            }
+        }
+
+        function continueGame() {
+            setupGameScreen();
+            switchScreen('game');
+        }
+
+        function restartGame() {
+            // Go back to category selection, but keep players
+            switchScreen('category');
+        }
+        
+        function initializeSetupScreen() {
+            const namesContainer = document.getElementById('player-names-container');
+            namesContainer.innerHTML = '';
+            for(let i = 0; i < 3; i++) {
+                addPlayerInput();
+            }
+            lastPlayerNames = [];
+        }
+
+        function endGame() {
+            endGameModal.classList.add('hidden');
+            initializeSetupScreen();
+            switchScreen('setup');
+        }
+        
+        initializeSetupScreen();
+    </script>
+</body>
+</html>
+
 
